@@ -75,6 +75,12 @@ struct AuthView: View {
 }
 
 class SignInViewModel: NSObject, ASWebAuthenticationPresentationContextProviding {
+  private let successMessage: String?
+
+  init(successMessage: String? = nil) {
+    self.successMessage = successMessage
+  }
+
   func presentationAnchor(for session: ASWebAuthenticationSession) -> ASPresentationAnchor {
     return ASPresentationAnchor()
   }
@@ -92,6 +98,9 @@ class SignInViewModel: NSObject, ASWebAuthenticationPresentationContextProviding
       }
       do {
         try await AuthService.exchangeForAccessToken(code: authorizationCode)
+        if let successMessage {
+          Notifier.shared.notify(message: successMessage, type: .success)
+        }
       } catch {
         Notifier.shared.alert(error: error)
       }

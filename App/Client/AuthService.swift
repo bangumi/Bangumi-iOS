@@ -2,6 +2,10 @@ import Foundation
 
 @MainActor
 enum AuthService {
+  static let authorizationDidUpdateNotification = Notification.Name(
+    "AuthServiceAuthorizationDidUpdate"
+  )
+
   private struct LocalStateCleanup {
     let generation: UInt64
     let task: Task<Void, Error>
@@ -27,6 +31,7 @@ enum AuthService {
       _ = await APIClient.shared.clearCredentials(ifCurrent: credentialGeneration)
       throw ChiiError.requireLogin
     }
+    NotificationCenter.default.post(name: Self.authorizationDidUpdateNotification, object: nil)
   }
 
   static func refreshProfile() async throws -> Profile {

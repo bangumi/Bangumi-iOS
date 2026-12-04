@@ -73,6 +73,13 @@ struct ContentView: View {
         .frame(width: 0, height: 0)
     )
     .onReceive(
+      NotificationCenter.default.publisher(for: AuthService.authorizationDidUpdateNotification)
+    ) { _ in
+      Task {
+        await refreshBlocklist()
+      }
+    }
+    .onReceive(
       NotificationCenter.default.publisher(for: APIClient.authenticationRequiredNotification)
     ) { notification in
       guard let generation = (notification.object as? NSNumber)?.uint64Value else { return }
