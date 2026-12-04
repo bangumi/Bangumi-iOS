@@ -694,6 +694,14 @@ struct SettingsView: View {
 
             Divider()
 
+            Button {
+              Task {
+                await SignInViewModel(successMessage: "重新授权成功").signIn()
+              }
+            } label: {
+              Label("重新授权", systemImage: "key")
+            }
+
             Button(role: .destructive) {
               logoutConfirm = true
             } label: {
