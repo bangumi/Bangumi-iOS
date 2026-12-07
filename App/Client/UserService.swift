@@ -123,13 +123,23 @@ enum UserService {
     return resp
   }
 
-  static func getUserTimeline(username: String, limit: Int = 20, until: Int? = nil) async throws
-    -> [TimelineDTO]
-  {
+  static func getUserTimeline(
+    username: String,
+    limit: Int = 20,
+    until: Int? = nil,
+    cat: TimelineCat? = nil,
+    type: Int? = nil
+  ) async throws -> [TimelineDTO] {
     let url = BangumiURL.next(path: "p1/users/\(username)/timeline")
     var queryItems = [URLQueryItem(name: "limit", value: String(limit))]
     if let until {
       queryItems.append(URLQueryItem(name: "until", value: String(until)))
+    }
+    if let cat {
+      queryItems.append(URLQueryItem(name: "cat", value: String(cat.rawValue)))
+    }
+    if let type, cat != nil {
+      queryItems.append(URLQueryItem(name: "type", value: String(type)))
     }
     let data = try await APIClient.shared.request(
       url: url.appending(queryItems: queryItems), method: "GET")

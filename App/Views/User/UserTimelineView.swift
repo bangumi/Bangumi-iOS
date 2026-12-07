@@ -12,6 +12,7 @@ struct UserTimelineView: View {
   @State private var lastID: Int?
   @State private var fetched: [Int: Bool] = [:]
   @State private var items: [TimelineDTO] = []
+  @State private var filter: TimelineFilter = .all
 
   var title: String {
     if user.id == profile.id {
@@ -21,15 +22,29 @@ struct UserTimelineView: View {
     }
   }
 
-  func reload() async {
+  private func fetchPage(until: Int?) async throws -> [TimelineDTO] {
+    try await UserService.getUserTimeline(
+      username: user.username, limit: 20, until: until,
+      cat: filter.cat, type: filter.type)
+  }
+
+  func reload(clearOnEmpty: Bool = false) async {
     do {
-      let data = try await UserService.getUserTimeline(
-        username: user.username, limit: 20, until: nil)
+      let data = try await fetchPage(until: nil)
       if data.count == 0 {
-        Notifier.shared.notify(message: "没有新动态")
+        if clearOnEmpty {
+          withAnimation(.layoutShift) {
+            exhausted = false
+            items = []
+            fetched = [:]
+            lastID = nil
+          }
+        } else {
+          Notifier.shared.notify(message: "没有新动态")
+        }
         return
       }
-      withAnimation(.default) {
+      withAnimation(.layoutShift) {
         exhausted = false
         items = data
         fetched = [:]
@@ -57,8 +72,7 @@ struct UserTimelineView: View {
       loading = true
     }
     do {
-      let data = try await UserService.getUserTimeline(
-        username: user.username, limit: 20, until: triggerID)
+      let data = try await fetchPage(until: triggerID)
       if data.count == 0 {
         exhausted = true
       }
@@ -80,6 +94,11 @@ struct UserTimelineView: View {
       UserSmallView(user: user)
         .padding(.top, 8)
         .padding(.horizontal, 8)
+      HStack {
+        TimelineFilterMenu(filter: $filter)
+        Spacer()
+      }
+      .padding(.horizontal, 8)
       LazyVStack(alignment: .leading) {
         ForEach(rows) { row in
           TimelineItemView(
@@ -116,6 +135,17 @@ struct UserTimelineView: View {
     }
     .refreshable {
       await reload()
+    }
+    .onChange(of: filter) {
+      Task {
+        withAnimation(.default) {
+          loading = true
+        }
+        await reload(clearOnEmpty: true)
+        withAnimation(.default) {
+          loading = false
+        }
+      }
     }
   }
 

@@ -10195,6 +10195,18 @@ paths:
           required: false
           schema:
             type: integer
+        - in: query
+          name: cat
+          required: false
+          schema:
+            $ref: '#/components/schemas/TimelineCat'
+        - description: 时间线子类型（需配合 cat 使用）。cat=1 时：0=神秘的行动 1=注册 2=添加好友 3=加入小组 4=创建小组 5=加入乐园；cat=5 时：0=更新签名 1=吐槽 2=修改昵称
+          in: query
+          name: type
+          required: false
+          schema:
+            minimum: 0
+            type: integer
       responses:
         '200':
           content:
@@ -11228,6 +11240,18 @@ paths:
           name: until
           required: false
           schema:
+            type: integer
+        - in: query
+          name: cat
+          required: false
+          schema:
+            $ref: '#/components/schemas/TimelineCat'
+        - description: 时间线子类型（需配合 cat 使用）。cat=1 时：0=神秘的行动 1=注册 2=添加好友 3=加入小组 4=创建小组 5=加入乐园；cat=5 时：0=更新签名 1=吐槽 2=修改昵称
+          in: query
+          name: type
+          required: false
+          schema:
+            minimum: 0
             type: integer
         - in: path
           name: username
