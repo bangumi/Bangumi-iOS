@@ -10,6 +10,7 @@ struct GlassUserTimelineFeedView: View {
   @State private var lastID: Int?
   @State private var fetched: [Int: Bool] = [:]
   @State private var items: [TimelineDTO] = []
+  @State private var filter: TimelineFilter = .all
 
   @Environment(\.theme) private var theme
 
@@ -21,15 +22,29 @@ struct GlassUserTimelineFeedView: View {
     }
   }
 
-  func reload() async {
+  private func fetchPage(until: Int?) async throws -> [TimelineDTO] {
+    try await UserService.getUserTimeline(
+      username: user.username, limit: 20, until: until,
+      cat: filter.cat, type: filter.type)
+  }
+
+  func reload(clearOnEmpty: Bool = false) async {
     do {
-      let data = try await UserService.getUserTimeline(
-        username: user.username, limit: 20, until: nil)
+      let data = try await fetchPage(until: nil)
       if data.count == 0 {
-        Notifier.shared.notify(message: "没有新动态")
+        if clearOnEmpty {
+          withAnimation(.layoutShift) {
+            exhausted = false
+            items = []
+            fetched = [:]
+            lastID = nil
+          }
+        } else {
+          Notifier.shared.notify(message: "没有新动态")
+        }
         return
       }
-      withAnimation(.default) {
+      withAnimation(.layoutShift) {
         exhausted = false
         items = data
         fetched = [:]
@@ -57,8 +72,7 @@ struct GlassUserTimelineFeedView: View {
       loading = true
     }
     do {
-      let data = try await UserService.getUserTimeline(
-        username: user.username, limit: 20, until: triggerID)
+      let data = try await fetchPage(until: triggerID)
       if data.count == 0 {
         exhausted = true
       }
@@ -79,6 +93,10 @@ struct GlassUserTimelineFeedView: View {
     ScrollView {
       LazyVStack(alignment: .leading, spacing: theme.metrics.listSpacing) {
         header
+        HStack {
+          TimelineFilterMenu(filter: $filter)
+          Spacer()
+        }
         ForEach(rows) { row in
           GlassTimelineItemView(item: row.item)
             .task(id: row.nextPageTriggerID) {
@@ -98,7 +116,7 @@ struct GlassUserTimelineFeedView: View {
           GlassEmptyCard(
             systemImage: "clock.arrow.circlepath",
             title: "暂无动态",
-            description: "下拉可以刷新时间线")
+            description: filter.isActive ? "当前筛选下暂无动态" : "下拉可以刷新时间线")
         } else if exhausted {
           Text("没有更多动态了")
             .font(.caption)
@@ -127,6 +145,17 @@ struct GlassUserTimelineFeedView: View {
     }
     .refreshable {
       await reload()
+    }
+    .onChange(of: filter) {
+      Task {
+        withAnimation(.default) {
+          loading = true
+        }
+        await reload(clearOnEmpty: true)
+        withAnimation(.default) {
+          loading = false
+        }
+      }
     }
   }
 

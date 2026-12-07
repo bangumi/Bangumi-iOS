@@ -6,6 +6,7 @@ struct GlassTimelineListView: View {
   @AppStorage("profile") private var profile: Profile = Profile()
   @AppStorage("timelineViewMode") private var timelineViewMode: TimelineViewMode = .friends
   @AppStorage("timelineLiveMode") private var liveMode: Bool = false
+  @AppStorage("timelineFilter") private var timelineFilter: TimelineFilter = .all
 
   @State private var showInput = false
   @State private var posted = false
@@ -23,54 +24,71 @@ struct GlassTimelineListView: View {
   }
 
   private var modeSelector: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 7) {
-        ForEach(TimelineViewMode.allCases, id: \.self) { mode in
-          if !isAuthenticated && mode != .all {
-            GlassLockedChip(title: mode.desc)
-          } else {
-            GlassChip(title: mode.desc, isSelected: activeMode == mode) {
-              guard isAuthenticated else { return }
-              withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
-                timelineViewMode = mode
+    HStack(spacing: 7) {
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 7) {
+          ForEach(TimelineViewMode.allCases, id: \.self) { mode in
+            if !isAuthenticated && mode != .all {
+              GlassLockedChip(title: mode.desc)
+            } else {
+              GlassChip(title: mode.desc, isSelected: activeMode == mode) {
+                guard isAuthenticated else { return }
+                withAnimation(.spring(response: 0.28, dampingFraction: 0.86)) {
+                  timelineViewMode = mode
+                }
+              }
+            }
+          }
+          if isAuthenticated && activeMode != .me {
+            GlassChip(title: "实时", isSelected: liveMode) {
+              Haptics.selection()
+              withAnimation(.pressSubtle) {
+                liveMode.toggle()
               }
             }
           }
         }
-        if isAuthenticated && activeMode != .me {
-          GlassChip(title: "实时", isSelected: liveMode) {
-            Haptics.selection()
-            withAnimation(.pressSubtle) {
-              liveMode.toggle()
-            }
-          }
-        }
+        .padding(.vertical, 4)
       }
-      .padding(.vertical, 2)
+
+      TimelineFilterMenu(filter: $timelineFilter)
     }
-    .scrollClipDisabled()
   }
 
   private func fetchPage(until: Int?) async throws -> [TimelineDTO] {
     switch activeMode {
     case .all:
-      return try await TimelineService.getTimeline(mode: .all, limit: 20, until: until)
+      return try await TimelineService.getTimeline(
+        mode: .all, limit: 20, until: until,
+        cat: timelineFilter.cat, type: timelineFilter.type)
     case .friends:
-      return try await TimelineService.getTimeline(mode: .friends, limit: 20, until: until)
+      return try await TimelineService.getTimeline(
+        mode: .friends, limit: 20, until: until,
+        cat: timelineFilter.cat, type: timelineFilter.type)
     case .me:
       return try await UserService.getUserTimeline(
-        username: profile.username, limit: 20, until: until)
+        username: profile.username, limit: 20, until: until,
+        cat: timelineFilter.cat, type: timelineFilter.type)
     }
   }
 
-  func reload() async {
+  func reload(clearOnEmpty: Bool = false) async {
     do {
       let data = try await fetchPage(until: nil)
       if data.count == 0 {
-        Notifier.shared.notify(message: "没有新动态")
+        if clearOnEmpty {
+          withAnimation(.layoutShift) {
+            exhausted = false
+            items = []
+            fetched = [:]
+            lastID = nil
+          }
+        } else {
+          Notifier.shared.notify(message: "没有新动态")
+        }
         return
       }
-      withAnimation(.default) {
+      withAnimation(.layoutShift) {
         exhausted = false
         items = data
         fetched = [:]
@@ -134,12 +152,12 @@ struct GlassTimelineListView: View {
     }
   }
 
-  private func reloadForModeChange() {
+  private func reloadForFilterChange() {
     Task {
       withAnimation(.default) {
         loading = true
       }
-      await reload()
+      await reload(clearOnEmpty: true)
       withAnimation(.default) {
         loading = false
       }
@@ -160,7 +178,18 @@ struct GlassTimelineListView: View {
     }
   }
 
+  private struct LiveStreamKey: Hashable {
+    let mode: TimelineMode
+    let cat: TimelineCat?
+  }
+
+  private var liveStreamKey: LiveStreamKey? {
+    guard let liveStreamMode else { return nil }
+    return LiveStreamKey(mode: liveStreamMode, cat: timelineFilter.cat)
+  }
+
   private func ingestLiveItem(_ item: TimelineDTO) {
+    guard timelineFilter.matches(item) else { return }
     if let first = items.first, item.id <= first.id {
       return
     }
@@ -207,7 +236,7 @@ struct GlassTimelineListView: View {
           GlassEmptyCard(
             systemImage: "clock.arrow.circlepath",
             title: "暂无动态",
-            description: "下拉可以刷新时间线")
+            description: timelineFilter.isActive ? "当前筛选下暂无动态" : "下拉可以刷新时间线")
         } else if exhausted {
           Text("没有更多动态了")
             .font(.caption)
@@ -240,21 +269,34 @@ struct GlassTimelineListView: View {
     .onAppear(perform: loadInitialPageIfNeeded)
     .onChange(of: timelineViewMode) {
       guard isAuthenticated else { return }
-      reloadForModeChange()
+      if liveStreamKey == nil {
+        reloadForFilterChange()
+      }
     }
     .onChange(of: isAuthenticated) {
-      reloadForModeChange()
+      if liveStreamKey == nil {
+        reloadForFilterChange()
+      }
+    }
+    .onChange(of: timelineFilter) { oldFilter, newFilter in
+      // The SSE stream only filters by cat; if cat is unchanged the stream task
+      // stays alive and we still need to reload for a subtype change.
+      if liveStreamKey == nil || oldFilter.cat == newFilter.cat {
+        reloadForFilterChange()
+      }
     }
     .refreshable {
       await reload()
     }
-    .task(id: liveStreamMode) {
-      guard let liveStreamMode else { return }
+    .task(id: liveStreamKey) {
+      guard let liveStreamKey else { return }
       // The stream only pushes events created after it connects, so reload first
       // to close the gap since the last fetch.
-      await reload()
+      await reload(clearOnEmpty: true)
       do {
-        for try await item in TimelineService.liveEvents(mode: liveStreamMode) {
+        for try await item in TimelineService.liveEvents(
+          mode: liveStreamKey.mode, cat: liveStreamKey.cat)
+        {
           ingestLiveItem(item)
         }
       } catch is CancellationError {

@@ -2,9 +2,13 @@ import Foundation
 import OSLog
 
 enum TimelineService {
-  static func getTimeline(mode: TimelineMode = .friends, limit: Int = 20, until: Int? = nil)
-    async throws -> [TimelineDTO]
-  {
+  static func getTimeline(
+    mode: TimelineMode = .friends,
+    limit: Int = 20,
+    until: Int? = nil,
+    cat: TimelineCat? = nil,
+    type: Int? = nil
+  ) async throws -> [TimelineDTO] {
     let url = BangumiURL.next(path: "p1/timeline")
     var queryItems: [URLQueryItem] = [
       URLQueryItem(name: "mode", value: mode.rawValue),
@@ -12,6 +16,12 @@ enum TimelineService {
     ]
     if let until {
       queryItems.append(URLQueryItem(name: "until", value: String(until)))
+    }
+    if let cat {
+      queryItems.append(URLQueryItem(name: "cat", value: String(cat.rawValue)))
+    }
+    if let type, cat != nil {
+      queryItems.append(URLQueryItem(name: "type", value: String(type)))
     }
     let data = try await APIClient.shared.request(
       url: url.appending(queryItems: queryItems), method: "GET")
@@ -22,9 +32,16 @@ enum TimelineService {
   /// Subscribes to `GET /p1/timeline/-/events` and yields new timeline items as they
   /// arrive. Reconnects with exponential backoff after failures; only `requireLogin`
   /// is terminal. The stream ends when the consuming task is cancelled.
-  static func liveEvents(mode: TimelineMode) -> AsyncThrowingStream<TimelineDTO, Error> {
+  static func liveEvents(
+    mode: TimelineMode,
+    cat: TimelineCat? = nil
+  ) -> AsyncThrowingStream<TimelineDTO, Error> {
+    var queryItems = [URLQueryItem(name: "mode", value: mode.rawValue)]
+    if let cat {
+      queryItems.append(URLQueryItem(name: "cat", value: String(cat.rawValue)))
+    }
     let url = BangumiURL.next(path: "p1/timeline/-/events")
-      .appending(queryItems: [URLQueryItem(name: "mode", value: mode.rawValue)])
+      .appending(queryItems: queryItems)
     return AsyncThrowingStream { continuation in
       let task = Task {
         var attempt = 0

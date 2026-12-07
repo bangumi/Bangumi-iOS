@@ -6,6 +6,7 @@ struct TimelineListView: View {
   @AppStorage("profile") var profile: Profile = Profile()
   @AppStorage("timelineViewMode") var timelineViewMode: TimelineViewMode = .friends
   @AppStorage("timelineLiveMode") var liveMode: Bool = false
+  @AppStorage("timelineFilter") var timelineFilter: TimelineFilter = .all
 
   @State private var showInput = false
   @State private var posted = false
@@ -17,30 +18,45 @@ struct TimelineListView: View {
   @State private var fetched: [Int: Bool] = [:]
   @State private var items: [TimelineDTO] = []
 
-  func reload() async {
+  private func fetchPage(until: Int?) async throws -> [TimelineDTO] {
+    switch timelineViewMode {
+    case .all:
+      return try await TimelineService.getTimeline(
+        mode: .all, limit: 20, until: until,
+        cat: timelineFilter.cat, type: timelineFilter.type)
+    case .friends:
+      return try await TimelineService.getTimeline(
+        mode: .friends, limit: 20, until: until,
+        cat: timelineFilter.cat, type: timelineFilter.type)
+    case .me:
+      return try await UserService.getUserTimeline(
+        username: profile.username, limit: 20, until: until,
+        cat: timelineFilter.cat, type: timelineFilter.type)
+    }
+  }
+
+  func reload(clearOnEmpty: Bool = false) async {
     do {
-      var data: [TimelineDTO] = []
-      switch timelineViewMode {
-      case .all:
-        data = try await TimelineService.getTimeline(mode: .all, limit: 20, until: nil)
-      case .friends:
-        data = try await TimelineService.getTimeline(mode: .friends, limit: 20, until: nil)
-      case .me:
-        data = try await UserService.getUserTimeline(
-          username: profile.username, limit: 20, until: nil)
-      }
+      let data = try await fetchPage(until: nil)
       withAnimation(.layoutShift) {
         didFetch = true
       }
       if data.count == 0 {
-        // An empty list already gets the empty-state card; the toast only earns
-        // its keep when a refresh finds nothing new on top of existing items.
-        if !items.isEmpty {
+        if clearOnEmpty {
+          withAnimation(.layoutShift) {
+            exhausted = false
+            items = []
+            fetched = [:]
+            lastID = nil
+          }
+        } else if !items.isEmpty {
+          // An empty list already gets the empty-state card; the toast only earns
+          // its keep when a refresh finds nothing new on top of existing items.
           Notifier.shared.notify(message: "没有新动态")
         }
         return
       }
-      withAnimation(.default) {
+      withAnimation(.layoutShift) {
         exhausted = false
         items = data
         fetched = [:]
@@ -68,16 +84,7 @@ struct TimelineListView: View {
       loading = true
     }
     do {
-      var data: [TimelineDTO] = []
-      switch timelineViewMode {
-      case .all:
-        data = try await TimelineService.getTimeline(mode: .all, limit: 20, until: triggerID)
-      case .friends:
-        data = try await TimelineService.getTimeline(mode: .friends, limit: 20, until: triggerID)
-      case .me:
-        data = try await UserService.getUserTimeline(
-          username: profile.username, limit: 20, until: triggerID)
-      }
+      let data = try await fetchPage(until: triggerID)
       if data.count == 0 {
         exhausted = true
       }
@@ -89,6 +96,18 @@ struct TimelineListView: View {
     }
     withAnimation(.default) {
       loading = false
+    }
+  }
+
+  private func reloadForFilterChange() {
+    Task {
+      withAnimation(.default) {
+        loading = true
+      }
+      await reload(clearOnEmpty: true)
+      withAnimation(.default) {
+        loading = false
+      }
     }
   }
 
@@ -127,7 +146,18 @@ struct TimelineListView: View {
     }
   }
 
+  private struct LiveStreamKey: Hashable {
+    let mode: TimelineMode
+    let cat: TimelineCat?
+  }
+
+  private var liveStreamKey: LiveStreamKey? {
+    guard let liveStreamMode else { return nil }
+    return LiveStreamKey(mode: liveStreamMode, cat: timelineFilter.cat)
+  }
+
   private func ingestLiveItem(_ item: TimelineDTO) {
+    guard timelineFilter.matches(item) else { return }
     if let first = items.first, item.id <= first.id {
       return
     }
@@ -185,7 +215,7 @@ struct TimelineListView: View {
           ThemedEmptyState(
             systemImage: "clock.arrow.circlepath",
             title: "暂无动态",
-            description: "下拉可以刷新时间线")
+            description: timelineFilter.isActive ? "当前筛选下暂无动态" : "下拉可以刷新时间线")
             .padding(.vertical, 48)
         }
       } else {
@@ -217,23 +247,26 @@ struct TimelineListView: View {
       await reload()
     }
     .onChange(of: timelineViewMode) {
-      Task {
-        withAnimation(.default) {
-          loading = true
-        }
-        await reload()
-        withAnimation(.default) {
-          loading = false
-        }
+      if liveStreamKey == nil {
+        reloadForFilterChange()
       }
     }
-    .task(id: liveStreamMode) {
-      guard let liveStreamMode else { return }
+    .onChange(of: timelineFilter) { oldFilter, newFilter in
+      // The SSE stream only filters by cat; if cat is unchanged the stream task
+      // stays alive and we still need to reload for a subtype change.
+      if liveStreamKey == nil || oldFilter.cat == newFilter.cat {
+        reloadForFilterChange()
+      }
+    }
+    .task(id: liveStreamKey) {
+      guard let liveStreamKey else { return }
       // The stream only pushes events created after it connects, so reload first
       // to close the gap since the last fetch.
-      await reload()
+      await reload(clearOnEmpty: true)
       do {
-        for try await item in TimelineService.liveEvents(mode: liveStreamMode) {
+        for try await item in TimelineService.liveEvents(
+          mode: liveStreamKey.mode, cat: liveStreamKey.cat)
+        {
           ingestLiveItem(item)
         }
       } catch is CancellationError {
@@ -245,34 +278,37 @@ struct TimelineListView: View {
   }
 
   private var modePicker: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 8) {
-        ForEach(TimelineViewMode.allCases, id: \.self) { mode in
-          Button {
-            withAnimation(.default) {
-              timelineViewMode = mode
+    HStack(spacing: 8) {
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(TimelineViewMode.allCases, id: \.self) { mode in
+            Button {
+              withAnimation(.default) {
+                timelineViewMode = mode
+              }
+            } label: {
+              Label(mode.desc, systemImage: mode.icon)
             }
-          } label: {
-            Label(mode.desc, systemImage: mode.icon)
+            .adaptiveButtonStyle(timelineViewMode == mode ? .borderedProminent : .bordered)
+            .controlSize(.small)
           }
-          .adaptiveButtonStyle(timelineViewMode == mode ? .borderedProminent : .bordered)
-          .controlSize(.small)
-        }
-        if timelineViewMode != .me {
-          Button {
-            Haptics.selection()
-            withAnimation(.pressSubtle) {
-              liveMode.toggle()
+          if timelineViewMode != .me {
+            Button {
+              Haptics.selection()
+              withAnimation(.pressSubtle) {
+                liveMode.toggle()
+              }
+            } label: {
+              Label("实时", systemImage: "dot.radiowaves.left.and.right")
             }
-          } label: {
-            Label("实时", systemImage: "dot.radiowaves.left.and.right")
+            .adaptiveButtonStyle(liveMode ? .borderedProminent : .bordered)
+            .controlSize(.small)
           }
-          .adaptiveButtonStyle(liveMode ? .borderedProminent : .bordered)
-          .controlSize(.small)
         }
+        .padding(.vertical, 4)
       }
-      .padding(.vertical, 4)
+
+      TimelineFilterMenu(filter: $timelineFilter)
     }
-    .scrollClipDisabled()
   }
 }
