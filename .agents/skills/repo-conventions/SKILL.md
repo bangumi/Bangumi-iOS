@@ -20,6 +20,7 @@ Subsystem conventions and invariants for Bangumi-iOS. `AGENTS.md` holds repo-wid
 - No force casts (`as!`) on GRDB `Row` subscripts; use the generic converting subscript (`let date: Date = row["created_at"]`) or `as?` with a fallback.
 - When building JSON strings for storage or cache keys, use `JSONSerialization` with `sortedKeys` for stable raw values.
 - In non-SQL code, do not use unconstrained interpolated literals inside `map` or `compactMap` followed by `joined()`. GRDB may infer the element type as `SQL` and leak `SQL(elements: ...)` descriptions into rendered output. Extract interpolated fragments into a helper that explicitly returns `String`, or append them to a typed `String` accumulator.
+- Search views pass raw user keywords to both `SearchService` (the Bangumi backend already normalizes Simplified/Traditional Chinese) and `DatabaseOperator.fetchLocalSubjects`/`fetchLocalCharacters`/`fetchLocalPersons`. Local GRDB `LIKE` queries match both the raw keyword and its `GBig`-simplified form via `searchPatterns`; do not pre-convert keywords with `.gb` at call sites, which rewrites Japanese kanji into Simplified Chinese and drops matches.
 - Validate storage changes with both a fresh database path and an upgraded existing database path, then run `make build`.
 
 ### GRDB Migration Discipline

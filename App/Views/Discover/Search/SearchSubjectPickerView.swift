@@ -86,7 +86,7 @@ struct SearchSubjectPickerRemoteView: View {
         throw ChiiError.uninitialized
       }
       let resp = try await SearchService.searchSubjects(
-        keyword: text.gb, type: subjectType, limit: limit, offset: offset)
+        keyword: text, type: subjectType, limit: limit, offset: offset)
       for item in resp.data {
         try await db.saveSubject(item)
       }
@@ -126,7 +126,7 @@ struct SearchSubjectPickerLocalView: View {
   private func load() async {
     do {
       let db = try await AppContext.shared.getDB()
-      let fetched = try await db.fetchLocalSubjects(search: text.gb, subjectType: subjectType)
+      let fetched = try await db.fetchLocalSubjects(search: text, subjectType: subjectType)
       withAnimation(.default) {
         subjects = fetched
       }

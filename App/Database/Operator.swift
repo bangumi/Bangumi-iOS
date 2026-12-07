@@ -309,16 +309,20 @@ extension DatabaseOperator {
     limit: Int = 20
   ) throws -> [SubjectDTO] {
     try database.read { db in
-      let pattern = likePattern(search)
+      let patterns = searchPatterns(search)
       let rows = try Row.fetchAll(
         db,
         sql: """
           SELECT * FROM subjects
           WHERE (? = 0 OR type = ?)
-            AND (name LIKE ? COLLATE NOCASE OR alias LIKE ? COLLATE NOCASE)
+            AND (name LIKE ? COLLATE NOCASE OR alias LIKE ? COLLATE NOCASE
+              OR name LIKE ? COLLATE NOCASE OR alias LIKE ? COLLATE NOCASE)
           LIMIT ?
           """,
-        arguments: [subjectType.rawValue, subjectType.rawValue, pattern, pattern, limit]
+        arguments: [
+          subjectType.rawValue, subjectType.rawValue,
+          patterns.raw, patterns.raw, patterns.simplified, patterns.simplified, limit,
+        ]
       )
       return rows.map { SubjectDTO(Subject(row: $0)) }
     }
@@ -326,30 +330,32 @@ extension DatabaseOperator {
 
   public func fetchLocalCharacters(search: String, limit: Int = 20) throws -> [CharacterDTO] {
     try database.read { db in
-      let pattern = likePattern(search)
+      let patterns = searchPatterns(search)
       return try Row.fetchAll(
         db,
         sql: """
           SELECT * FROM characters
           WHERE name LIKE ? COLLATE NOCASE OR alias LIKE ? COLLATE NOCASE
+            OR name LIKE ? COLLATE NOCASE OR alias LIKE ? COLLATE NOCASE
           LIMIT ?
           """,
-        arguments: [pattern, pattern, limit]
+        arguments: [patterns.raw, patterns.raw, patterns.simplified, patterns.simplified, limit]
       ).map { CharacterDTO(Character(row: $0)) }
     }
   }
 
   public func fetchLocalPersons(search: String, limit: Int = 20) throws -> [PersonDTO] {
     try database.read { db in
-      let pattern = likePattern(search)
+      let patterns = searchPatterns(search)
       return try Row.fetchAll(
         db,
         sql: """
           SELECT * FROM persons
           WHERE name LIKE ? COLLATE NOCASE OR alias LIKE ? COLLATE NOCASE
+            OR name LIKE ? COLLATE NOCASE OR alias LIKE ? COLLATE NOCASE
           LIMIT ?
           """,
-        arguments: [pattern, pattern, limit]
+        arguments: [patterns.raw, patterns.raw, patterns.simplified, patterns.simplified, limit]
       ).map { PersonDTO(Person(row: $0)) }
     }
   }
@@ -2245,6 +2251,14 @@ extension DatabaseOperator {
       arguments += [pattern, pattern]
     }
     return (sql, arguments)
+  }
+
+  // Local LIKE has no CJK folding: match both the raw keyword (preserving
+  // Japanese kanji) and its simplified form (for Traditional Chinese input).
+  private func searchPatterns(_ value: String) -> (raw: String, simplified: String) {
+    let raw = likePattern(value)
+    let simplified = value.gb
+    return (raw, simplified == value ? raw : likePattern(simplified))
   }
 
   private func likePattern(_ value: String) -> String {

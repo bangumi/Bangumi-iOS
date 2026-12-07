@@ -321,7 +321,7 @@ private struct GlassSubjectLocalResults: View {
     do {
       let db = try await AppContext.shared.getDB()
       let fetched = try await db.fetchLocalSubjects(
-        search: text.gb,
+        search: text,
         subjectType: subjectType
       )
       withAnimation(.default) {
@@ -366,7 +366,7 @@ private struct GlassSubjectRemoteResults: View {
         throw ChiiError.uninitialized
       }
       let resp = try await SearchService.searchSubjects(
-        keyword: text.gb, type: subjectType, limit: limit, offset: offset)
+        keyword: text, type: subjectType, limit: limit, offset: offset)
       for item in resp.data {
         try await db.saveSubject(item)
       }
@@ -452,7 +452,7 @@ private struct GlassCharacterLocalResults: View {
   private func load() async {
     do {
       let db = try await AppContext.shared.getDB()
-      let fetched = try await db.fetchLocalCharacters(search: text.gb)
+      let fetched = try await db.fetchLocalCharacters(search: text)
       withAnimation(.default) {
         characters = fetched
       }
@@ -502,7 +502,7 @@ private struct GlassCharacterRemoteResults: View {
         throw ChiiError.uninitialized
       }
       let resp = try await SearchService.searchCharacters(
-        keyword: text.gb, limit: limit, offset: offset)
+        keyword: text, limit: limit, offset: offset)
       for item in resp.data {
         try await db.saveCharacter(item)
       }
@@ -583,7 +583,7 @@ private struct GlassPersonLocalResults: View {
   private func load() async {
     do {
       let db = try await AppContext.shared.getDB()
-      let fetched = try await db.fetchLocalPersons(search: text.gb)
+      let fetched = try await db.fetchLocalPersons(search: text)
       withAnimation(.default) {
         persons = fetched
       }
@@ -633,7 +633,7 @@ private struct GlassPersonRemoteResults: View {
         throw ChiiError.uninitialized
       }
       let resp = try await SearchService.searchPersons(
-        keyword: text.gb, limit: limit, offset: offset)
+        keyword: text, limit: limit, offset: offset)
       for item in resp.data {
         try await db.savePerson(item)
       }

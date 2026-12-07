@@ -10,7 +10,7 @@ struct SearchCharacterView: View {
         throw ChiiError.uninitialized
       }
       let resp = try await SearchService.searchCharacters(
-        keyword: text.gb, limit: limit, offset: offset)
+        keyword: text, limit: limit, offset: offset)
       for item in resp.data {
         try await db.saveCharacter(item)
       }
@@ -88,7 +88,7 @@ struct SearchCharacterLocalView: View {
   private func load() async {
     do {
       let db = try await AppContext.shared.getDB()
-      let fetched = try await db.fetchLocalCharacters(search: text.gb)
+      let fetched = try await db.fetchLocalCharacters(search: text)
       withAnimation(.default) {
         characters = fetched
         loaded = true

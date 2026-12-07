@@ -10,7 +10,7 @@ struct SearchPersonView: View {
         throw ChiiError.uninitialized
       }
       let resp = try await SearchService.searchPersons(
-        keyword: text.gb, limit: limit, offset: offset)
+        keyword: text, limit: limit, offset: offset)
       for item in resp.data {
         try await db.savePerson(item)
       }
@@ -88,7 +88,7 @@ struct SearchPersonLocalView: View {
   private func load() async {
     do {
       let db = try await AppContext.shared.getDB()
-      let fetched = try await db.fetchLocalPersons(search: text.gb)
+      let fetched = try await db.fetchLocalPersons(search: text)
       withAnimation(.default) {
         persons = fetched
         loaded = true
