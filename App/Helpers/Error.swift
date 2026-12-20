@@ -23,12 +23,20 @@ struct ResponseDetailedError: Codable, CustomStringConvertible {
 
 struct HTTPErrorDetails: Sendable {
   private static let responseBodyLimit = 4096
+  private static let plainTextMessageLimit = 200
 
   let statusCode: Int
   let responseBody: String
   let requestID: String?
+  let method: String?
+  let url: String?
+  /// Human-readable message extracted from the response body, if any.
+  let serverMessage: String?
 
-  init(statusCode: Int, responseBody: String, requestID: String?) {
+  init(
+    statusCode: Int, responseBody: String, requestID: String?,
+    method: String? = nil, url: URL? = nil
+  ) {
     self.statusCode = statusCode
     if responseBody.count > Self.responseBodyLimit {
       self.responseBody =
@@ -37,6 +45,43 @@ struct HTTPErrorDetails: Sendable {
       self.responseBody = responseBody
     }
     self.requestID = requestID
+    self.method = method
+    self.url = url?.absoluteString
+    self.serverMessage = Self.extractMessage(from: responseBody)
+  }
+
+  /// Pulls a readable message out of Bangumi API error bodies:
+  /// - p1: `{"code": ..., "error": ..., "message": ..., "statusCode": ...}`
+  /// - v0: `{"title": ..., "description": ..., "details": {"error": ...}}`
+  /// Falls back to short non-HTML plain text bodies.
+  static func extractMessage(from body: String) -> String? {
+    let trimmed = body.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !trimmed.isEmpty else { return nil }
+    if let data = trimmed.data(using: .utf8),
+      let object = try? JSONSerialization.jsonObject(with: data) as? [String: Any]
+    {
+      var parts: [String] = []
+      func append(_ value: Any?) {
+        guard let text = (value as? String)?.trimmingCharacters(in: .whitespacesAndNewlines),
+          !text.isEmpty, !parts.contains(text)
+        else { return }
+        parts.append(text)
+      }
+      append(object["message"])
+      append(object["description"])
+      if let details = object["details"] as? [String: Any] {
+        append(details["error"])
+      } else {
+        append(object["details"])
+      }
+      if parts.isEmpty {
+        append(object["error"])
+        append(object["title"])
+      }
+      return parts.isEmpty ? nil : parts.joined(separator: "\n")
+    }
+    guard trimmed.count <= plainTextMessageLimit, !trimmed.hasPrefix("<") else { return nil }
+    return trimmed
   }
 
   var userMessage: String {
@@ -47,7 +92,11 @@ struct HTTPErrorDetails: Sendable {
   }
 
   var diagnosticDescription: String {
-    var text = "code: \(statusCode)"
+    var text = ""
+    if let method, let url {
+      text += "request: \(method) \(url)\n"
+    }
+    text += "code: \(statusCode)"
     if !responseBody.isEmpty {
       text += "\nresponse: \(responseBody)"
     }
@@ -63,11 +112,11 @@ enum ChiiError: Error, CustomStringConvertible, LocalizedError, Sendable {
   case requireLogin
   case network(String)
   case request(String)
-  case badRequest(String)
+  case badRequest(HTTPErrorDetails)
   case notAuthorized(String)
-  case forbidden(String)
-  case notFound(String)
-  case conflict(String)
+  case forbidden(HTTPErrorDetails)
+  case notFound(HTTPErrorDetails)
+  case conflict(HTTPErrorDetails)
   case http(HTTPErrorDetails)
   case generic(String)
   case notice(String)
@@ -111,23 +160,28 @@ enum ChiiError: Error, CustomStringConvertible, LocalizedError, Sendable {
     self = .ignore(ignore)
   }
 
-  init(code: Int, response: String, requestID: String?) {
+  init(
+    code: Int, response: String, requestID: String?,
+    method: String? = nil, url: URL? = nil
+  ) {
     let details = HTTPErrorDetails(
       statusCode: code,
       responseBody: response,
-      requestID: requestID
+      requestID: requestID,
+      method: method,
+      url: url
     )
     switch code {
     case 400:
-      self = .badRequest(details.responseBody)
+      self = .badRequest(details)
     case 401:
       self = .requireLogin
     case 403:
-      self = .forbidden(details.responseBody)
+      self = .forbidden(details)
     case 404:
-      self = .notFound(details.responseBody)
+      self = .notFound(details)
     case 409:
-      self = .conflict(details.responseBody)
+      self = .conflict(details)
     default:
       self = .http(details)
     }
@@ -168,16 +222,16 @@ enum ChiiError: Error, CustomStringConvertible, LocalizedError, Sendable {
       return message
     case .request(let message):
       return "Request Error!\n\(message)"
-    case .badRequest(let error):
-      return "Bad Request!\n\(error)"
+    case .badRequest(let details):
+      return "Bad Request!\n\(details.diagnosticDescription)"
     case .notAuthorized(let error):
       return "Unauthorized!\n\(error)"
-    case .forbidden(let error):
-      return "Forbidden!\n\(error)"
-    case .notFound(let error):
-      return "Not Found!\n\(error)"
-    case .conflict(let error):
-      return "Conflict!\n\(error)"
+    case .forbidden(let details):
+      return "Forbidden!\n\(details.diagnosticDescription)"
+    case .notFound(let details):
+      return "Not Found!\n\(details.diagnosticDescription)"
+    case .conflict(let details):
+      return "Conflict!\n\(details.diagnosticDescription)"
     case .http(let details):
       return details.diagnosticDescription
     case .generic(let message):
@@ -187,6 +241,22 @@ enum ChiiError: Error, CustomStringConvertible, LocalizedError, Sendable {
     case .ignore(let message):
       return "Ignore Error: \(message)"
     }
+  }
+
+  /// HTTP context for errors that came from an API response.
+  var httpDetails: HTTPErrorDetails? {
+    switch self {
+    case .badRequest(let details), .forbidden(let details), .notFound(let details),
+      .conflict(let details), .http(let details):
+      return details
+    default:
+      return nil
+    }
+  }
+
+  /// Server-provided explanation to show under `userMessage`, if any.
+  var serverMessage: String? {
+    httpDetails?.serverMessage
   }
 
   var description: String {

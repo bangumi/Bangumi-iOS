@@ -76,7 +76,7 @@ extension APIClient {
       data = try await self.request(url: url, method: "POST", body: body, auth: .disabled)
     } catch let error as ChiiError {
       if case .badRequest(let response) = error,
-        let responseData = response.data(using: .utf8),
+        let responseData = response.responseBody.data(using: .utf8),
         let oauthError = try? JSONDecoder().decode(OAuthErrorResponse.self, from: responseData),
         oauthError.error == "invalid_grant"
       {

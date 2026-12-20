@@ -51,21 +51,15 @@ struct ContentView: View {
     .overlay {
       NotificationOverlayView()
     }
-    .alert("ERROR", isPresented: $notifier.hasAlert) {
-      Button("OK") {
-        Notifier.shared.vanishError()
+    .alert("出错了", isPresented: $notifier.hasAlert) {
+      Button("复制错误详情") {
+        Notifier.shared.copyCurrentErrorReport()
       }
-      Button("Copy") {
-        UIPasteboard.general.string = notifier.currentError?.diagnosticDescription
+      Button("好", role: .cancel) {
         Notifier.shared.vanishError()
-        Notifier.shared.notify(message: "已复制")
       }
     } message: {
-      if let error = notifier.currentError {
-        Text(error.userMessage)
-      } else {
-        Text("Unknown Error")
-      }
+      Text(notifier.currentErrorMessage)
     }
     .overlay(
       ShakeHandler()
