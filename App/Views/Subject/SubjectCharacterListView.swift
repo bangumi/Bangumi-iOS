@@ -50,13 +50,11 @@ struct SubjectCharacterListView: View {
   }
 
   var body: some View {
-    Picker("Cast Type", selection: $castType.animated()) {
-      ForEach(CastType.allCases) { type in
-        Text(type.description).tag(type)
-      }
-    }
-    .padding(.horizontal, 8)
-    .pickerStyle(.segmented)
+    ThemedChipPicker(
+      selection: $castType,
+      items: CastType.allCases,
+      title: \.description
+    )
     .onChange(of: castType) { _, _ in
       withAnimation(.default) {
         reloader.toggle()
@@ -131,6 +129,10 @@ struct SubjectCharacterListView: View {
             }.padding(.leading, 4)
           }
         }
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "person.2", title: "暂无角色", description: "当前筛选下没有角色")
       }.padding(8)
     }
     .buttonStyle(.scale)

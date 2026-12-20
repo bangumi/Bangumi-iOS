@@ -413,15 +413,6 @@ struct ChiiProgressView: View {
     }
   }
 
-  private func progressTabIcon(_ type: SubjectType) -> String {
-    switch type {
-    case .none:
-      return "square.grid.2x2"
-    default:
-      return type.icon
-    }
-  }
-
   private var progressTypePicker: some View {
     ScrollView(.horizontal, showsIndicators: false) {
       HStack(spacing: 8) {
@@ -432,7 +423,6 @@ struct ChiiProgressView: View {
             }
           } label: {
             HStack(spacing: 4) {
-              Image(systemName: progressTabIcon(type))
               Text(type.description)
               let count = counts[type, default: 0]
               if count > 0 {

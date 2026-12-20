@@ -25,6 +25,10 @@ struct SubjectReviewListView: View {
         if !hideBlocklist || !blocklist.contains(review.user.id) {
           SubjectReviewItemView(item: review)
         }
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "doc.richtext", title: "暂无评论", description: "还没有人写评论")
       }.padding(.horizontal, 8)
     }
     .buttonStyle(.navigation)

@@ -131,6 +131,36 @@ struct NextPagePrefetchTaskKey<ID: Hashable>: Equatable {
   }
 }
 
+/// Default first-page-empty placeholder for paged lists. Classic shows a
+/// `ThemedEmptyState`; glass keeps the plain "没有更多了" footer.
+private struct PagedListEmptyFooter: View {
+  let emptyContent: AnyView?
+
+  @Environment(\.theme) private var theme
+
+  var body: some View {
+    if let emptyContent {
+      emptyContent
+    } else if theme.isClassic {
+      ThemedEmptyState(systemImage: "tray", title: "暂无内容", description: "这里还什么都没有")
+    } else {
+      PagedListEndFooter()
+    }
+  }
+}
+
+private struct PagedListEndFooter: View {
+  var body: some View {
+    HStack {
+      Spacer()
+      Text("没有更多了")
+        .font(.footnote)
+        .foregroundStyle(.secondary)
+      Spacer()
+    }
+  }
+}
+
 /// A view that loads data continuously.
 ///
 struct OffsetPagedView<T, C>: View
@@ -144,8 +174,8 @@ where C: View, T: Identifiable & Codable & Sendable {
   let nextPageFunc: (Int, Int) async -> PagedDTO<Item>?
   let content: (Item) -> Content
 
-  /// Placeholder shown when the first page comes back empty; without it an empty result
-  /// only shows the plain "没有更多了" footer.
+  /// Placeholder shown when the first page comes back empty; without it classic shows a
+  /// generic `ThemedEmptyState` and glass shows the plain "没有更多了" footer.
   private var emptyContent: AnyView?
 
   @State private var loading: Bool = false
@@ -264,16 +294,10 @@ where C: View, T: Identifiable & Codable & Sendable {
       }
 
       if exhausted {
-        if displayItems.isEmpty, let emptyContent {
-          emptyContent
+        if displayItems.isEmpty {
+          PagedListEmptyFooter(emptyContent: emptyContent)
         } else {
-          HStack {
-            Spacer()
-            Text("没有更多了")
-              .font(.footnote)
-              .foregroundStyle(.secondary)
-            Spacer()
-          }
+          PagedListEndFooter()
         }
       }
     }
@@ -296,6 +320,9 @@ where C: View, T: Identifiable & Codable & Sendable {
   let reloader: Bool
   let nextPageFunc: (Int) async -> PagedDTO<Item>?
   let content: (Item) -> Content
+
+  /// Placeholder shown when the first page comes back empty.
+  private var emptyContent: AnyView?
 
   @State private var loading: Bool = false
   @State private var page: Int = 1
@@ -378,6 +405,12 @@ where C: View, T: Identifiable & Codable & Sendable {
     }
   }
 
+  func emptyPlaceholder<V: View>(@ViewBuilder content: () -> V) -> PageNumberPagedView<T, C> {
+    var copy = self
+    copy.emptyContent = AnyView(content())
+    return copy
+  }
+
   public var body: some View {
     let nextPageTrigger = items.nextPagePrefetchTrigger()
 
@@ -403,12 +436,10 @@ where C: View, T: Identifiable & Codable & Sendable {
       }
 
       if exhausted {
-        HStack {
-          Spacer()
-          Text("没有更多了")
-            .font(.footnote)
-            .foregroundStyle(.secondary)
-          Spacer()
+        if items.isEmpty {
+          PagedListEmptyFooter(emptyContent: emptyContent)
+        } else {
+          PagedListEndFooter()
         }
       }
     }

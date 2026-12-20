@@ -1,3 +1,4 @@
+import Flow
 import OSLog
 import SwiftUI
 
@@ -11,6 +12,8 @@ struct SearchSuggestionSection: View {
   @AppStorage("titlePreference") private var titlePreference: TitlePreference = .original
 
   @State private var keywords: [String] = []
+
+  @Environment(\.theme) private var theme
 
   private func load() async {
     do {
@@ -42,28 +45,54 @@ struct SearchSuggestionSection: View {
   var body: some View {
     Group {
       if !keywords.isEmpty {
-        VStack(alignment: .leading, spacing: 10) {
-          ThemedSectionHeader("建议搜索", systemImage: "sparkle.magnifyingglass")
-          LazyVGrid(
-            columns: [GridItem(.adaptive(minimum: 80), spacing: 8)],
-            alignment: .leading,
-            spacing: 8
-          ) {
-            ForEach(keywords, id: \.self) { keyword in
-              Button {
-                onSelect(keyword)
-              } label: {
-                Text(keyword)
-                  .lineLimit(1)
-              }
-              .buttonStyle(.themedChip(isSelected: false))
-            }
-          }
+        if theme.isClassic {
+          classicBody
+        } else {
+          glassBody
         }
       }
     }
     .task(id: "\(subjectType.rawValue)-\(reloadToken)") {
       await load()
+    }
+  }
+
+  private func keywordButton(_ keyword: String) -> some View {
+    Button {
+      onSelect(keyword)
+    } label: {
+      Text(keyword)
+        .lineLimit(1)
+    }
+  }
+
+  private var classicBody: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Text("建议搜索")
+        .font(.headline)
+      HFlow(spacing: 8) {
+        ForEach(keywords, id: \.self) { keyword in
+          keywordButton(keyword)
+            .adaptiveButtonStyle(.bordered)
+            .controlSize(.small)
+        }
+      }
+    }
+  }
+
+  private var glassBody: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      ThemedSectionHeader("建议搜索", systemImage: "sparkle.magnifyingglass")
+      LazyVGrid(
+        columns: [GridItem(.adaptive(minimum: 80), spacing: 8)],
+        alignment: .leading,
+        spacing: 8
+      ) {
+        ForEach(keywords, id: \.self) { keyword in
+          keywordButton(keyword)
+            .buttonStyle(.themedChip(isSelected: false))
+        }
+      }
     }
   }
 }

@@ -95,12 +95,9 @@ struct UserIndexListView: View {
 
   private var classicBody: some View {
     VStack {
-      Picker("Type", selection: $type.animated()) {
-        ForEach(IndexListType.allCases, id: \.self) { type in
-          Text(type.title).tag(type)
-        }
+      ClassicTabStrip(selection: $type, items: IndexListType.allCases) { item in
+        Text(item.title)
       }
-      .pickerStyle(.segmented)
       .padding(.horizontal, 8)
       .onChange(of: type) { _, _ in
         withAnimation(.default) {
@@ -110,6 +107,10 @@ struct UserIndexListView: View {
       ScrollView {
         OffsetPagedView<SlimIndexDTO, _>(reloader: reloader, nextPageFunc: load) { item in
           IndexItemView(index: item)
+        }
+        .emptyPlaceholder {
+          ThemedEmptyState(
+            systemImage: "list.bullet.rectangle", title: "暂无目录", description: "当前分类下没有目录")
         }.padding(8)
       }
     }

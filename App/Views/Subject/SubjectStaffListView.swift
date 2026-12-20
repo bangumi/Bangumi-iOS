@@ -79,6 +79,10 @@ struct SubjectStaffListView: View {
           }
         }
       }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "person.3", title: "暂无制作人员", description: "还没有登记制作人员")
+      }
       .padding(8)
     }
     .buttonStyle(.navigation)

@@ -45,21 +45,17 @@ struct SubjectCollectsListView: View {
 
   var body: some View {
     VStack {
-      VStack {
-        Picker("Type", selection: $selectedType.animated()) {
-          ForEach(CollectionType.allCases, id: \.self) { ct in
-            Text(ct.description(subjectType))
-              .tag(ct)
-          }
-        }.pickerStyle(.segmented)
-        Picker("Mode", selection: $selectedMode.animated()) {
-          ForEach(FilterMode.allCases, id: \.self) { mode in
-            Text(mode.description)
-              .tag(mode)
-          }
-        }.pickerStyle(.segmented)
+      VStack(spacing: 8) {
+        ThemedSegmented(selection: $selectedMode, items: FilterMode.allCases) { mode in
+          Text(mode.description)
+        }
+        .padding(.horizontal, 8)
+        ThemedChipPicker(
+          selection: $selectedType,
+          items: CollectionType.allCases,
+          title: { $0.description(subjectType) }
+        )
       }
-      .padding(.horizontal, 8)
       .onChange(of: selectedType) { _, _ in
         withAnimation(.default) {
           reloader.toggle()
@@ -75,6 +71,10 @@ struct SubjectCollectsListView: View {
         OffsetPagedView<SubjectCollectDTO, _>(limit: 20, reloader: reloader, nextPageFunc: load) {
           item in
           SubjectCollectRowView(collect: item, subjectType: subjectType)
+        }
+        .emptyPlaceholder {
+          ThemedEmptyState(
+            systemImage: "person.2", title: "暂无收藏用户", description: "当前筛选下没有用户收藏")
         }.padding(8)
       }
     }

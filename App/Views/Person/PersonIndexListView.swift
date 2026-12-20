@@ -23,6 +23,10 @@ struct PersonIndexListView: View {
     ScrollView {
       OffsetPagedView<SlimIndexDTO, _>(reloader: reloader, nextPageFunc: load) { item in
         IndexItemView(index: item)
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "list.bullet.rectangle", title: "暂无相关目录", description: "还没有目录收录该人物")
       }.padding(8)
     }
   }

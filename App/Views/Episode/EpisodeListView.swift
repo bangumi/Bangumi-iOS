@@ -40,33 +40,40 @@ struct EpisodeListView: View {
 
   @ViewBuilder
   private var classicBody: some View {
-    HStack {
-      Image(systemName: filterCollection ? "eye.slash.circle.fill" : "eye.circle.fill")
-        .foregroundStyle(filterCollection ? .accent : .secondary)
-        .font(.title)
-        .sensoryFeedback(.selection, trigger: filterCollection)
-        .onTapGesture {
-          withAnimation(.default) {
-            self.filterCollection.toggle()
-          }
+    HStack(spacing: 4) {
+      ThemedChipPicker(
+        selection: $main,
+        items: [true, false],
+        horizontalPadding: 0,
+        title: { $0 ? "本篇" : "其他" },
+        count: { $0 ? countMain : countOther }
+      )
+      Button {
+        withAnimation(.default) {
+          filterCollection.toggle()
         }
-      Spacer()
-      Picker("Episode Type", selection: $main.animated()) {
-        Text("本篇(\(countMain))").tag(true)
-        Text("其他(\(countOther))").tag(false)
+      } label: {
+        Image(systemName: filterCollection ? "eye.slash.circle.fill" : "eye.circle.fill")
+          .foregroundStyle(filterCollection ? Color.accentColor : Color.secondary)
+          .font(.title2)
+          .contentTransition(.symbolEffect(.replace))
       }
-      .pickerStyle(.segmented)
-      Spacer()
-      Image(systemName: sortDesc ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
-        .foregroundStyle(sortDesc ? .accent : .secondary)
-        .font(.title)
-        .sensoryFeedback(.selection, trigger: sortDesc)
-        .onTapGesture {
-          withAnimation(.default) {
-            self.sortDesc.toggle()
-          }
+      .buttonStyle(.borderless)
+      .sensoryFeedback(.selection, trigger: filterCollection)
+      Button {
+        withAnimation(.default) {
+          sortDesc.toggle()
         }
-    }.padding(.horizontal, 8)
+      } label: {
+        Image(systemName: sortDesc ? "arrow.down.circle.fill" : "arrow.up.circle.fill")
+          .foregroundStyle(sortDesc ? Color.accentColor : Color.secondary)
+          .font(.title2)
+          .contentTransition(.symbolEffect(.replace))
+      }
+      .buttonStyle(.borderless)
+      .sensoryFeedback(.selection, trigger: sortDesc)
+    }
+    .padding(.horizontal, 8)
     EpisodeListDetailView(
       subjectId: subjectId, sortDesc: sortDesc,
       main: main, filterCollection: filterCollection,

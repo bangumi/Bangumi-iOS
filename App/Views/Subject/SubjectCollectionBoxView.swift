@@ -211,6 +211,10 @@ struct SubjectCollectionBoxView: View {
 
   private var classicBody: some View {
     VStack {
+      ClassicTabStrip(selection: $ctype.animated(), items: CollectionType.allTypes()) { ct in
+        Text(ct.description(subject?.type ?? .anime))
+      }
+
       if let interest = subject?.interest, interest.updatedAt > 0 {
         Section {
           Text("上次更新：\(interest.updatedAt.datetimeDisplay)")
@@ -220,13 +224,6 @@ struct SubjectCollectionBoxView: View {
         .monospacedDigit()
         .font(.caption)
       }
-
-      Picker("CollectionType", selection: $ctype.animated()) {
-        ForEach(CollectionType.allTypes()) { ct in
-          Text("\(ct.description(subject?.type ?? .anime))").tag(ct)
-        }
-      }
-      .pickerStyle(.segmented)
 
       privacyRow
 

@@ -20,13 +20,11 @@ struct SubjectRelationListView: View {
   }
 
   var body: some View {
-    Picker("Subject Type", selection: $subjectType.animated()) {
-      ForEach(SubjectType.allCases) { type in
-        Text(type.description).tag(type)
-      }
-    }
-    .padding(.horizontal, 8)
-    .pickerStyle(.segmented)
+    ThemedChipPicker(
+      selection: $subjectType,
+      items: SubjectType.allCases,
+      title: \.description
+    )
     .onChange(of: subjectType) { _, _ in
       withAnimation(.default) {
         reloader.toggle()
@@ -54,6 +52,10 @@ struct SubjectRelationListView: View {
             }.padding(.leading, 4)
           }
         }
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "square.stack", title: "暂无关联条目", description: "当前筛选下没有关联条目")
       }.padding(8)
     }
     .navigationTitle("关联条目")

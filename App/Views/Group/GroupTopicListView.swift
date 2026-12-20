@@ -73,6 +73,10 @@ struct GroupTopicListView: View {
             }
           }
         }
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "bubble.left.and.bubble.right", title: "暂无话题", description: "小组里还没有话题")
       }.padding(8)
     }
   }

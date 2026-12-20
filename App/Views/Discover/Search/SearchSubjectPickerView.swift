@@ -13,12 +13,12 @@ struct SearchSubjectPickerView: View {
     SheetView(title: "搜索条目") {
       ScrollView {
         VStack(spacing: 8) {
-          Picker("Subject Type", selection: $subjectType.animated()) {
-            Text("全部").tag(SubjectType.none)
-            ForEach(SubjectType.allTypes) { type in
-              Text(type.description).tag(type)
-            }
-          }.pickerStyle(.segmented)
+          ThemedChipPicker(
+            selection: $subjectType,
+            items: [SubjectType.none] + SubjectType.allTypes,
+            horizontalPadding: 0,
+            title: \.description
+          )
 
           if !showsResults {
             Text("输入关键字搜索")

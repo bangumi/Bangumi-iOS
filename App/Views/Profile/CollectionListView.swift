@@ -63,7 +63,7 @@ struct CollectionListView: View {
         ProgressView()
       } else {
         VStack {
-          CollectionTypeSegmentedPickerView(
+          CollectionTypeChipPicker(
             subjectType: subjectType,
             counts: counts,
             selection: $collectionType
@@ -84,6 +84,10 @@ struct CollectionListView: View {
                 await reloadAfterCollectionSaved()
               }
               Divider()
+            }
+            .emptyPlaceholder {
+              ThemedEmptyState(
+                systemImage: "tray", title: "暂无收藏", description: "当前分类下没有收藏")
             }
             .padding(8)
           }

@@ -67,29 +67,30 @@ struct ChiiSearchView: View {
   }
 
   private var classicBody: some View {
-    VStack(spacing: 4) {
-      VStack(spacing: 4) {
-        HStack(spacing: 4) {
-          Picker("SearchType", selection: $searchType.animated()) {
-            Text("条目").tag(SearchType.subject)
-            Text("角色").tag(SearchType.character)
-            Text("人物").tag(SearchType.person)
-          }.pickerStyle(.segmented)
+    VStack(spacing: 8) {
+      VStack(spacing: 8) {
+        HStack(spacing: 8) {
+          ClassicTabStrip(
+            selection: $searchType.animated(),
+            items: [SearchType.subject, .character, .person]
+          ) { item in
+            Text(item.glassTitle)
+          }
           Image(systemName: remote ? "globe" : "internaldrive")
-            .foregroundColor(remote ? .blue : .green)
-            .frame(width: 20)
-            .padding(.horizontal, 4)
+            .foregroundStyle(remote ? Color.blue : Color.green)
+            .contentTransition(.symbolEffect(.replace))
+            .frame(width: 24)
         }
+        .padding(.horizontal, 8)
         if searchType == .subject {
-          Picker("Subject Type", selection: $subjectType.animated()) {
-            Text("全部").tag(SubjectType.none)
-            ForEach(SubjectType.allTypes) { type in
-              Text(type.description).tag(type)
-            }
-          }.pickerStyle(.segmented)
+          ThemedChipPicker(
+            selection: $subjectType,
+            items: [SubjectType.none] + SubjectType.allTypes,
+            title: \.description
+          )
+          .transition(.opacity.combined(with: .move(edge: .top)))
         }
       }
-      .padding(.horizontal, 8)
       if !showsSearch {
         ScrollView {
           VStack(spacing: 16) {

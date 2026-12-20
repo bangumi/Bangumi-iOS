@@ -96,6 +96,10 @@ struct GroupMemberListView: View {
             OffsetPagedView<GroupMemberDTO, _>(nextPageFunc: loadMembers) { member in
               GroupMemberItemView(member: member)
             }
+            .emptyPlaceholder {
+              ThemedEmptyState(
+                systemImage: "person.3", title: "暂无成员", description: "小组里还没有成员")
+            }
           }
         }
       }.padding(8)

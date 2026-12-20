@@ -66,12 +66,9 @@ struct UserMonoListView: View {
 
   private var classicBody: some View {
     VStack {
-      Picker("Type", selection: $type.animated()) {
-        ForEach(MonoType.allCases, id: \.self) { type in
-          Text(type.title).tag(type)
-        }
+      ClassicTabStrip(selection: $type, items: MonoType.allCases) { item in
+        Text(item.title)
       }
-      .pickerStyle(.segmented)
       .padding(.horizontal, 8)
 
       ScrollView {
@@ -89,6 +86,10 @@ struct UserMonoListView: View {
                 Spacer()
               }
             }
+          }
+          .emptyPlaceholder {
+            ThemedEmptyState(
+              systemImage: "person.crop.square", title: "暂无收藏角色", description: "还没有收藏任何角色")
           }.padding(8)
         case .person:
           OffsetPagedView<SlimPersonDTO, _>(nextPageFunc: loadPersons) { item in
@@ -103,6 +104,10 @@ struct UserMonoListView: View {
                 Spacer()
               }
             }
+          }
+          .emptyPlaceholder {
+            ThemedEmptyState(
+              systemImage: "person.crop.square", title: "暂无收藏人物", description: "还没有收藏任何人物")
           }.padding(8)
         }
       }
