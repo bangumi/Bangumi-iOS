@@ -150,19 +150,18 @@ struct CollectionTypeChipsView: View {
   }
 }
 
-struct CollectionTypeSegmentedPickerView: View {
+struct CollectionTypeChipPicker: View {
   let subjectType: SubjectType
   let counts: [CollectionType: Int]
   @Binding var selection: CollectionType
 
   var body: some View {
-    Picker("CollectionType", selection: $selection.animated()) {
-      ForEach(CollectionType.allTypes()) { type in
-        Text("\(type.description(subjectType))(\(counts[type, default: 0]))").tag(type)
-      }
-    }
-    .pickerStyle(.segmented)
-    .padding(.horizontal, 8)
+    ThemedChipPicker(
+      selection: $selection,
+      items: CollectionType.allTypes(),
+      title: { $0.description(subjectType) },
+      count: { counts[$0, default: 0] }
+    )
   }
 }
 

@@ -43,7 +43,7 @@ struct UserSubjectCollectionListView: View {
 
   private var classicBody: some View {
     VStack {
-      CollectionTypeSegmentedPickerView(subjectType: stype, counts: ctypes, selection: $ctype)
+      CollectionTypeChipPicker(subjectType: stype, counts: ctypes, selection: $ctype)
         .onChange(of: ctype) { _, _ in
           withAnimation(.default) {
             reloader.toggle()
@@ -55,6 +55,10 @@ struct UserSubjectCollectionListView: View {
           item in
           SubjectCollectionRowContentView(subject: item)
           Divider()
+        }
+        .emptyPlaceholder {
+          ThemedEmptyState(
+            systemImage: "tray", title: "暂无收藏", description: "当前分类下没有收藏")
         }.padding(8)
       }
     }

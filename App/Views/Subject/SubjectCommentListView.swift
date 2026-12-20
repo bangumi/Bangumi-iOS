@@ -34,6 +34,10 @@ struct SubjectCommentListView: View {
     ScrollView {
       OffsetPagedView<SubjectCommentDTO, _>(reloader: reloader, nextPageFunc: load) { comment in
         SubjectCommentItemView(subjectType: subjectType, comment: comment)
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "text.bubble", title: "暂无吐槽", description: "还没有人吐槽")
       }.padding(.horizontal, 8)
     }
     .buttonStyle(.navigation)

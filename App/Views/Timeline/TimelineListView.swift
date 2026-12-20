@@ -287,7 +287,7 @@ struct TimelineListView: View {
                 timelineViewMode = mode
               }
             } label: {
-              Label(mode.desc, systemImage: mode.icon)
+              Text(mode.desc)
             }
             .adaptiveButtonStyle(timelineViewMode == mode ? .borderedProminent : .bordered)
             .controlSize(.small)
@@ -299,7 +299,8 @@ struct TimelineListView: View {
                 liveMode.toggle()
               }
             } label: {
-              Label("实时", systemImage: "dot.radiowaves.left.and.right")
+              Image(systemName: "dot.radiowaves.left.and.right")
+                .symbolEffect(.variableColor.iterative, options: .repeating, isActive: liveMode)
             }
             .adaptiveButtonStyle(liveMode ? .borderedProminent : .bordered)
             .controlSize(.small)

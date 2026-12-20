@@ -89,15 +89,23 @@ struct SubjectCollectsView: View {
             .foregroundStyle(collects.count > 0 ? .primary : .secondary)
             .font(.title3)
           if isAuthenticated {
-            Picker("", selection: $subjectCollectsFilterMode.animated()) {
-              ForEach(FilterMode.allCases, id: \.self) { mode in
-                Text(mode.description).tag(mode)
+            Menu {
+              Picker("筛选", selection: $subjectCollectsFilterMode.animated()) {
+                ForEach(FilterMode.allCases, id: \.self) { mode in
+                  Text(mode.description).tag(mode)
+                }
               }
+            } label: {
+              HStack(spacing: 2) {
+                Text(subjectCollectsFilterMode.description)
+                Image(systemName: "chevron.up.chevron.down")
+                  .imageScale(.small)
+              }
+              .font(.footnote)
+              .foregroundStyle(.secondary)
+              .contentShape(Rectangle())
             }
             .disabled(isLoading)
-            .pickerStyle(.segmented)
-            .frame(width: 80)
-            .scaleEffect(0.8)
           }
           Spacer()
           if collects.count > 0 {

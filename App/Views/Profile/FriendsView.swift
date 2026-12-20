@@ -47,11 +47,9 @@ struct FriendsView: View {
 
   private var classicBody: some View {
     VStack {
-      Picker("Type", selection: $type.animated()) {
-        Text("我的关注").tag(FriendType.friends)
-        Text("关注我的").tag(FriendType.followers)
+      ClassicTabStrip(selection: $type, items: [FriendType.friends, .followers]) { item in
+        Text(item.title)
       }
-      .pickerStyle(.segmented)
       .padding(.horizontal, 8)
       .onChange(of: type) { _, _ in
         withAnimation(.default) {
@@ -90,6 +88,10 @@ struct FriendsView: View {
               }.padding(.leading, 4)
             }
           }
+        }
+        .emptyPlaceholder {
+          ThemedEmptyState(
+            systemImage: "person.2", title: "暂无用户", description: "当前列表还是空的")
         }.padding(8)
       }
     }

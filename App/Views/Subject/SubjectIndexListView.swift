@@ -20,6 +20,10 @@ struct SubjectIndexListView: View {
     ScrollView {
       OffsetPagedView<SlimIndexDTO, _>(reloader: reloader, nextPageFunc: load) { item in
         IndexItemView(index: item)
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "list.bullet.rectangle", title: "暂无相关目录", description: "还没有目录收录该条目")
       }.padding(8)
     }
     .navigationTitle("相关目录")

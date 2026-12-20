@@ -55,6 +55,10 @@ struct UserGroupListView: View {
             }.padding(.leading, 4)
           }
         }
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "person.3", title: "暂无小组", description: "还没有加入小组")
       }.padding(8)
     }
     .navigationTitle(title)

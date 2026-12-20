@@ -61,6 +61,10 @@ struct UserBlogListView: View {
           }
           Divider()
         }
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "doc.text", title: "暂无日志", description: "还没有发表过日志")
       }.padding(8)
     }
     .navigationTitle(title)

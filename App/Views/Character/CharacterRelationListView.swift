@@ -55,6 +55,10 @@ struct CharacterRelationListView: View {
           isCollected: collectionStatuses[item.character.id] ?? false
         )
       }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "person.2", title: "暂无关联角色", description: "还没有登记关联角色")
+      }
       .padding(8)
     }
     .onReceive(

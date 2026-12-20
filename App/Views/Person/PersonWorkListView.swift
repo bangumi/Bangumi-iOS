@@ -22,13 +22,11 @@ struct PersonWorkListView: View {
 
   @ViewBuilder
   private var classicBody: some View {
-    Picker("Subject Type", selection: $subjectType.animated()) {
-      ForEach(SubjectType.allCases) { type in
-        Text(type.description).tag(type)
-      }
-    }
-    .padding(.horizontal, 8)
-    .pickerStyle(.segmented)
+    ThemedChipPicker(
+      selection: $subjectType,
+      items: SubjectType.allCases,
+      title: \.description
+    )
     .onChange(of: subjectType) { _, _ in
       withAnimation(.default) {
         reloader.toggle()
@@ -37,6 +35,10 @@ struct PersonWorkListView: View {
     ScrollView {
       OffsetPagedView<PersonWorkDTO, _>(limit: 10, reloader: reloader, nextPageFunc: load) { item in
         PersonWorksItemView(item: item)
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "square.stack", title: "暂无参与作品", description: "当前筛选下没有作品")
       }
       .padding(8)
     }

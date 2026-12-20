@@ -44,26 +44,43 @@ struct ThemedEmptyState: View {
     }
   }
 
+  /// Hand-built instead of `ContentUnavailableView`: the system view sizes to its
+  /// container and collapses to zero height inside vertical scroll views.
   private var classicBody: some View {
-    ContentUnavailableView {
-      Label(title, systemImage: systemImage)
-    } description: {
+    VStack(spacing: 0) {
+      Image(systemName: systemImage)
+        .font(.system(size: 44))
+        .foregroundStyle(.secondary)
+      Text(title)
+        .font(.title3.weight(.semibold))
+        .multilineTextAlignment(.center)
+        .padding(.top, 14)
       Text(description)
-    } actions: {
-      if let primary {
-        Button(action: primary.handler) {
-          actionLabel(primary)
+        .font(.subheadline)
+        .foregroundStyle(.secondary)
+        .multilineTextAlignment(.center)
+        .padding(.top, 6)
+      if primary != nil || secondary != nil {
+        VStack(spacing: 10) {
+          if let primary {
+            Button(action: primary.handler) {
+              actionLabel(primary)
+            }
+            .adaptiveButtonStyle(.borderedProminent)
+          }
+          if let secondary {
+            Button(action: secondary.handler) {
+              actionLabel(secondary)
+            }
+            .buttonStyle(.borderless)
+          }
         }
-        .buttonStyle(.borderedProminent)
-        .controlSize(.large)
-      }
-      if let secondary {
-        Button(action: secondary.handler) {
-          actionLabel(secondary)
-        }
-        .buttonStyle(.borderless)
+        .padding(.top, 18)
       }
     }
+    .frame(maxWidth: .infinity)
+    .padding(.horizontal, 24)
+    .padding(.vertical, 48)
   }
 
   @ViewBuilder

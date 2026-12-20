@@ -61,6 +61,10 @@ struct UserFriendListView: View {
             }.padding(.leading, 4)
           }
         }
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "person.2", title: "暂无好友", description: "还没有添加好友")
       }.padding(8)
     }
     .navigationTitle(title)

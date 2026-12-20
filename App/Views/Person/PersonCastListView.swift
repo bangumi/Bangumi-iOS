@@ -21,13 +21,11 @@ struct PersonCastListView: View {
 
   @ViewBuilder
   private var classicBody: some View {
-    Picker("Cast Type", selection: $type.animated()) {
-      ForEach(CastType.allCases) { ct in
-        Text(ct.description).tag(ct)
-      }
-    }
-    .padding(.horizontal, 8)
-    .pickerStyle(.segmented)
+    ThemedChipPicker(
+      selection: $type,
+      items: CastType.allCases,
+      title: \.description
+    )
     .onChange(of: type) { _, _ in
       withAnimation(.default) {
         reloader.toggle()
@@ -36,6 +34,10 @@ struct PersonCastListView: View {
     ScrollView {
       OffsetPagedView<PersonCastDTO, _>(reloader: reloader, nextPageFunc: load) { item in
         PersonCastItemView(item: item)
+      }
+      .emptyPlaceholder {
+        ThemedEmptyState(
+          systemImage: "person.2", title: "暂无出演角色", description: "当前筛选下没有出演记录")
       }
       .padding(8)
     }
