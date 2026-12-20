@@ -1,16 +1,59 @@
 import OSLog
 import SwiftUI
 
-struct SubjectSlimRowView: View {
+struct SubjectSlimRowView<Accessory: View>: View {
   @AppStorage("titlePreference") var titlePreference: TitlePreference = .original
 
   let subject: SlimSubjectDTO
   let collectionType: CollectionType
+  /// Trailing control pinned to the bottom edge, aligned with the rating line.
+  /// When present it owns the collection status, so the cover badge is hidden.
+  let accessory: Accessory?
+
+  init(subject: SlimSubjectDTO, collectionType: CollectionType, accessory: Accessory?) {
+    self.subject = subject
+    self.collectionType = collectionType
+    self.accessory = accessory
+  }
+
+  /// Meta tags without the one duplicating the category badge, capped at 4.
+  private var displayTags: [String] {
+    let category = subject.type != .none ? subject.category : nil
+    return Array(subject.metaTags.filter { $0 != category }.prefix(4))
+  }
+
+  private var rank: Int? {
+    guard let rating = subject.rating, rating.rank > 0 else {
+      return nil
+    }
+    return rating.rank
+  }
+
+  // Rank is pinned to the top edge and the accessory to the bottom edge, so
+  // they line up with the title and the rating line respectively.
+  @ViewBuilder
+  private var trailingColumn: some View {
+    if rank != nil || accessory != nil {
+      VStack(alignment: .trailing, spacing: 4) {
+        if let rank {
+          Label(String(rank), systemImage: "chart.bar.xaxis")
+            .labelStyle(.compact)
+            .foregroundStyle(.accent)
+            .font(.footnote)
+        }
+        Spacer(minLength: 0)
+        if let accessory {
+          accessory
+        }
+      }
+      .frame(maxHeight: .infinity)
+    }
+  }
 
   var body: some View {
-    HStack {
+    HStack(alignment: .top) {
       ImageView(img: subject.images?.resize(.r200))
-        .imageCollectionStatus(ctype: collectionType)
+        .imageCollectionStatus(ctype: accessory == nil ? collectionType : nil)
         .imageStyle(width: 90, height: subject.type.coverHeight(for: 90))
         .imageType(.subject)
         .imageNSFW(subject.nsfw)
@@ -30,11 +73,6 @@ struct SubjectSlimRowView: View {
             }
           }
           Spacer(minLength: 0)
-          if let rating = subject.rating, rating.rank > 0 {
-            Label(String(rating.rank), systemImage: "chart.bar.xaxis")
-              .foregroundStyle(.accent)
-              .font(.footnote)
-          }
         }
 
         if let info = subject.info, !info.isEmpty {
@@ -44,14 +82,14 @@ struct SubjectSlimRowView: View {
             .lineLimit(2)
         }
 
-        HStack(spacing: 4) {
-          if subject.type != .none {
-            BorderView {
-              Text(subject.category).lineLimit(1)
+        if subject.type != .none || !displayTags.isEmpty {
+          HStack(spacing: 4) {
+            if subject.type != .none {
+              BorderView {
+                Text(subject.category).lineLimit(1)
+              }
             }
-          }
-          if !subject.metaTags.isEmpty {
-            ForEach(subject.metaTags, id: \.self) { tag in
+            ForEach(displayTags, id: \.self) { tag in
               Text(tag)
                 .lineLimit(1)
                 .padding(2)
@@ -59,9 +97,11 @@ struct SubjectSlimRowView: View {
                 .clipShape(RoundedRectangle(cornerRadius: 5))
             }
           }
+          .foregroundStyle(.secondary)
+          .font(.caption)
         }
-        .foregroundStyle(.secondary)
-        .font(.caption)
+
+        Spacer(minLength: 0)
 
         if let rating = subject.rating {
           HStack {
@@ -81,17 +121,29 @@ struct SubjectSlimRowView: View {
           }
           .font(.footnote)
         }
-      }.padding(.leading, 2)
+      }
+      .padding(.leading, 2)
+      .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+      trailingColumn
     }
+    .fixedSize(horizontal: false, vertical: true)
     .frame(minHeight: subject.type.coverHeight(for: 90))
     .padding(2)
     .clipShape(RoundedRectangle(cornerRadius: 10))
   }
 }
 
+extension SubjectSlimRowView where Accessory == EmptyView {
+  init(subject: SlimSubjectDTO, collectionType: CollectionType) {
+    self.init(subject: subject, collectionType: collectionType, accessory: nil)
+  }
+}
+
 struct SubjectSlimListItemView: View {
   let subject: SlimSubjectDTO
   let initialCollectionType: CollectionType
+
+  @AppStorage("isAuthenticated") private var isAuthenticated: Bool = false
 
   @State private var collectionType: CollectionType
 
@@ -122,13 +174,17 @@ struct SubjectSlimListItemView: View {
 
   var body: some View {
     CardView {
-      SubjectSlimRowView(subject: subject, collectionType: collectionType)
-        .subjectCollectionStatusOverlay(
-          subjectId: subject.id,
-          subjectType: subject.type,
-          collectionType: collectionType,
-          reload: loadCollectionType
-        )
+      SubjectSlimRowView(
+        subject: subject, collectionType: collectionType,
+        accessory: SubjectCollectionStatusButton.isVisible(
+          isAuthenticated: isAuthenticated, collectionType: collectionType)
+          ? SubjectCollectionStatusButton(
+            subjectId: subject.id,
+            subjectType: subject.type,
+            collectionType: collectionType,
+            reload: loadCollectionType
+          ) : nil
+      )
     }
     .onChange(of: initialCollectionType) { _, newValue in
       collectionType = newValue
