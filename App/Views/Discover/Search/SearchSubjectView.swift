@@ -47,6 +47,8 @@ struct SearchSubjectLocalView: View {
   let subjectType: SubjectType
   let onGoRemote: () -> Void
 
+  @AppStorage("isAuthenticated") private var isAuthenticated: Bool = false
+
   @State private var subjects: [SubjectDTO] = []
   @State private var loaded: Bool = false
 
@@ -70,13 +72,17 @@ struct SearchSubjectLocalView: View {
     LazyVStack {
       ForEach(subjects) { subject in
         CardView {
-          SubjectSlimRowView(subject: subject.slim, collectionType: subject.ctypeEnum)
-            .subjectCollectionStatusOverlay(
-              subjectId: subject.id,
-              subjectType: subject.type,
-              collectionType: subject.ctypeEnum,
-              reload: load
-            )
+          SubjectSlimRowView(
+            subject: subject.slim, collectionType: subject.ctypeEnum,
+            accessory: SubjectCollectionStatusButton.isVisible(
+              isAuthenticated: isAuthenticated, collectionType: subject.ctypeEnum)
+              ? SubjectCollectionStatusButton(
+                subjectId: subject.id,
+                subjectType: subject.type,
+                collectionType: subject.ctypeEnum,
+                reload: load
+              ) : nil
+          )
         }
       }
     }

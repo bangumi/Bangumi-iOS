@@ -7,6 +7,7 @@ struct IndexRelatedSubjectItemView: View {
   var indexAwardYear: Int? = nil
 
   @AppStorage("titlePreference") var titlePreference: TitlePreference = .original
+  @AppStorage("isAuthenticated") private var isAuthenticated: Bool = false
   @State private var collectionType: CollectionType = .none
 
   init(reloader: Binding<Bool>, item: IndexRelatedDTO, isOwner: Bool, indexAwardYear: Int? = nil) {
@@ -57,18 +58,25 @@ struct IndexRelatedSubjectItemView: View {
       if let itemSubject = item.subject {
         ImageView(img: itemSubject.images?.resize(.r200))
           .imageStyle(width: 80, height: 100)
-          .imageCollectionStatus(ctype: collectionType)
           .imageType(.subject)
           .imageNSFW(itemSubject.nsfw)
           .imageNavLink(itemSubject.link)
         VStack(alignment: .leading) {
-          subjectSummary(itemSubject)
-            .subjectCollectionStatusOverlay(
-              subjectId: itemSubject.id,
-              subjectType: itemSubject.type,
-              collectionType: collectionType,
-              reload: loadCollectionType
-            )
+          if SubjectCollectionStatusButton.isVisible(
+            isAuthenticated: isAuthenticated, collectionType: collectionType)
+          {
+            HStack(alignment: .bottom) {
+              subjectSummary(itemSubject)
+              SubjectCollectionStatusButton(
+                subjectId: itemSubject.id,
+                subjectType: itemSubject.type,
+                collectionType: collectionType,
+                reload: loadCollectionType
+              )
+            }
+          } else {
+            subjectSummary(itemSubject)
+          }
 
           if !item.comment.isEmpty {
             BorderView(color: .secondary.opacity(0.2), padding: 4) {
