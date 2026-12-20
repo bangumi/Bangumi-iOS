@@ -32,6 +32,7 @@ class Notifier {
 
   var hasAlert: Bool = false
   var currentError: ChiiError? = nil
+  private var currentErrorDate: Date? = nil
   var notifications: [Notification] = []
   private var pendingError: ChiiError? = nil
 
@@ -42,6 +43,19 @@ class Notifier {
       self.notify(message: error.userMessage, type: .error)
     case .ignore:
       Logger.app.warning("ignore error: \(error.diagnosticDescription)")
+    case .forbidden:
+      // 403 is usually an expected business rejection (blocked, closed topic, no
+      // permission): keep it non-blocking, but show the server's reason and let the
+      // user copy the full report.
+      Logger.app.warning("forbidden: \(error.diagnosticDescription)")
+      let report = Self.report(for: error, at: Date())
+      self.notify(
+        message: error.serverMessage ?? error.userMessage,
+        type: .error,
+        action: Notification.Action(title: "复制") { [weak self] in
+          UIPasteboard.general.string = report
+          self?.notify(message: "错误详情已复制", type: .success)
+        })
     default:
       Logger.app.error("alert: \(error.diagnosticDescription)")
       self.present(error)
@@ -66,10 +80,48 @@ class Notifier {
     }
   }
 
+  /// Alert body: the localized summary plus the server's own explanation, if any.
+  var currentErrorMessage: String {
+    guard let error = currentError else { return "未知错误" }
+    if let serverMessage = error.serverMessage, serverMessage != error.userMessage {
+      return "\(error.userMessage)\n\n\(serverMessage)"
+    }
+    return error.userMessage
+  }
+
+  /// Plain-text report for bug reports: app/OS version, time, request context,
+  /// and the full diagnostic payload.
+  var currentErrorReport: String {
+    guard let error = currentError else { return "" }
+    return Self.report(for: error, at: currentErrorDate ?? Date())
+  }
+
+  static func report(for error: ChiiError, at date: Date) -> String {
+    var lines = [
+      "Bangumi Riff \(AppMetadata.version)",
+      "iOS \(UIDevice.current.systemVersion)",
+      "Time: \(date.ISO8601Format())",
+      "Message: \(error.userMessage)",
+    ]
+    if let serverMessage = error.serverMessage {
+      lines.append("Server: \(serverMessage)")
+    }
+    lines.append("")
+    lines.append(error.diagnosticDescription)
+    return lines.joined(separator: "\n")
+  }
+
+  func copyCurrentErrorReport() {
+    UIPasteboard.general.string = currentErrorReport
+    vanishError()
+    notify(message: "错误详情已复制", type: .success)
+  }
+
   func vanishError() {
     let nextError = self.pendingError
     self.pendingError = nil
     self.currentError = nil
+    self.currentErrorDate = nil
     self.hasAlert = false
     if let nextError {
       DispatchQueue.main.async { [weak self] in
@@ -93,6 +145,7 @@ class Notifier {
       return
     }
     self.currentError = error
+    self.currentErrorDate = Date()
     self.hasAlert = true
   }
 

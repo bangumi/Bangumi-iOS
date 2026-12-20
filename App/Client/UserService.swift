@@ -45,7 +45,7 @@ enum UserService {
     async throws -> PagedDTO<SlimPersonDTO>
   {
     if username.isEmpty {
-      throw ChiiError.badRequest("username is empty")
+      throw ChiiError(message: "username is empty")
     }
     let url = BangumiURL.next(path: "p1/users/\(username)/collections/persons")
     let data = try await APIClient.shared.request(
@@ -63,7 +63,7 @@ enum UserService {
     offset: Int = 0
   ) async throws -> PagedDTO<SlimSubjectDTO> {
     if username.isEmpty {
-      throw ChiiError.badRequest("username is empty")
+      throw ChiiError(message: "username is empty")
     }
     let url = BangumiURL.next(path: "p1/users/\(username)/collections/subjects")
     var queryItems = paginationQueryItems(limit: limit, offset: offset)

@@ -216,12 +216,11 @@ extension APIClient {
           await self.notifyAuthenticationRequired(ifCurrent: requestAuthGeneration)
         }
         throw ChiiError.requireLogin
-      } else if response.statusCode == 403 {
-        Logger.api.error("[\(duration)] \(method) \(response.statusCode) \(url.absoluteString)")
-        throw ChiiError(notice: "请求被拒绝，请检查权限")
       } else {
         let error = String(data: data, encoding: .utf8) ?? ""
-        let err = ChiiError(code: response.statusCode, response: error, requestID: requestID)
+        let err = ChiiError(
+          code: response.statusCode, response: error, requestID: requestID,
+          method: method, url: url)
         Logger.api.error(
           "[\(duration)] \(method) \(response.statusCode) \(url.absoluteString): \(err.diagnosticDescription)")
         if err.isRetryable && attempt < maxRetries {
@@ -286,7 +285,9 @@ extension APIClient {
           guard response.statusCode < 400 else {
             let requestID = response.allHeaderFields["x-request-id"] as? String
             Logger.api.error("SSE \(response.statusCode) \(url.absoluteString)")
-            throw ChiiError(code: response.statusCode, response: "", requestID: requestID)
+            throw ChiiError(
+              code: response.statusCode, response: "", requestID: requestID,
+              method: "GET", url: url)
           }
           // bytes.lines never yields empty lines, so the blank-line event framing is
           // invisible here and every data: line is dispatched as a complete payload.
